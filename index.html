@@ -176,7 +176,7 @@ button,select{font:inherit;color:inherit}
  <label>โลโก้โรงเรียน<input type="file" id="aLogo" accept="image/*"></label>
  <button class="btn" id="aSave">บันทึก</button><button class="btn alt" id="aClose">ปิด</button>
 </div></div>
-<div class="modal" id="load"><div><div class="spin"></div><p id="loadTx">กำลังบันทึกลงอัลบั้มโรงเรียน...</p></div></div>
+<div class="modal" id="load"><div><div class="spin"></div><p id="loadTx" style="word-break:break-word">กำลังบันทึกลงอัลบั้มโรงเรียน...</p><button class="btn alt" id="loadClose" hidden>ปิด</button></div></div>
 <div class="modal" id="qr"><div>
  <h2>สแกนเพื่อรับรูป 🎄</h2><img id="qrImg" width="240" height="240" alt="QR" style="margin:0 auto">
  <button class="btn" id="copy">คัดลอกลิงก์ (Copy Link)</button><button class="btn alt" id="qClose">ปิด</button>
@@ -280,11 +280,23 @@ $('#undo').onclick=()=>{st.stamps.pop();compose()};
 const ts=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())};
 $('#dl').onclick=()=>{const a=document.createElement('a');a.href=exportPNG();a.download='SWSK_PHOTO_'+ts()+'.png';a.click()};
 let link='';
-$('#drive').onclick=async()=>{const m=$('#load');$('#loadTx').textContent='กำลังบันทึกลงอัลบั้มโรงเรียน...';m.classList.add('on');
- try{const dataUrl=exportPNG(),filename='SWSK_PHOTO_'+ts()+'.png',gasWebAppUrl=cfg.gas;const base64=dataUrl.split(',')[1];
+$('#drive').onclick=async()=>{const m=$('#load'),tx=$('#loadTx'),sp=$('#load .spin'),cl=$('#loadClose');
+ tx.textContent='กำลังบันทึกลงอัลบั้มโรงเรียน...';sp.hidden=false;cl.hidden=true;m.classList.add('on');
+ let stage='เตรียมรูป',text='';
+ try{
+  const gasWebAppUrl=(localStorage.getItem('gasWebAppUrl')||'').trim()||DEFAULT_GAS_URL;
+  const dataUrl=exportPNG(),filename='SWSK_PHOTO_'+ts()+'.png';const base64=dataUrl.split(',')[1];
+  stage='ส่งไปยัง Apps Script';
   const res=await fetch(gasWebAppUrl,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({filename,mimeType:'image/png',base64})});
-  const text=await res.text();const result=JSON.parse(text);if(!result.url)throw new Error(result.error||'no url');link=result.url;$('#qrImg').src='https://api.qrserver.com/v1/create-qr-code/?size=240x240&data='+encodeURIComponent(link);m.classList.remove('on');$('#qr').classList.add('on')}
- catch(err){$('#loadTx').textContent='บันทึกไม่สำเร็จ: ตรวจสอบ Apps Script URL ใน Admin แล้วลองใหม่';await sleep(2500);m.classList.remove('on')}};
+  stage='อ่านผลตอบกลับ (HTTP '+res.status+')';
+  text=await res.text();
+  let result;try{result=JSON.parse(text)}catch(pe){throw new Error('ผลตอบกลับไม่ใช่ JSON: '+text.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,300))}
+  if(result.error)throw new Error(result.error);
+  if(!result.url)throw new Error('ไม่พบ url ในผลตอบกลับ: '+text.slice(0,300));
+  link=result.url;$('#qrImg').src='https://api.qrserver.com/v1/create-qr-code/?size=240x240&data='+encodeURIComponent(link);m.classList.remove('on');$('#qr').classList.add('on')}
+ catch(err){console.error('Drive upload failed at',stage,err,text);
+  tx.textContent='บันทึกไม่สำเร็จ ('+stage+'): '+(err&&err.message?err.message:String(err));sp.hidden=true;cl.hidden=false}};
+$('#loadClose').onclick=()=>$('#load').classList.remove('on');
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('#copy').textContent='คัดลอกแล้ว ✓'}catch(e){prompt('คัดลอกลิงก์',link)}};
 $('#qClose').onclick=()=>$('#qr').classList.remove('on');
 
