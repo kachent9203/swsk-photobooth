@@ -133,7 +133,7 @@ button,select{font:inherit;color:inherit}
      <button class="btn alt lay" data-l="strip">2 แถบคู่ (2-Strip, 3 shots x2)</button>
      <button class="btn alt lay" data-l="grid">กริด 4 ช่อง (2x2 Grid, 4 shots)</button>
     </div>
-    <div class="row"><button class="btn alt tab on" data-t="0">กรอบคริสต์มาส & พื้นฐาน</button><button class="btn alt tab" data-t="1">กรอบ Limited / อัปโหลดเพิ่ม</button></div>
+    <div class="row"><button class="btn alt tab on" data-t="0">กรอบคริสต์มาส & พื้นฐาน</button><button class="btn alt tab" data-t="1">กรอบ Limited / กรอบพิเศษ</button></div>
     <div class="frames" id="frames"></div>
     <div class="row" id="upRow" hidden><label class="btn alt">อัปโหลดกรอบ PNG<input type="file" id="frameUp" accept="image/png" multiple hidden></label></div>
     <button class="btn" id="go3">ไปถ่ายรูป →</button>
@@ -222,25 +222,61 @@ let logoImg=new Image(),logoOK=false;const loadLogo=()=>{logoOK=false;logoImg=ne
 function renderLogo(){const s=$('#logoSlot');s.innerHTML='';let e;if(logoImg&&logoImg.naturalWidth){e=document.createElement('img');e.src=cfg.logo;e.alt='โลโก้โรงเรียน'}else{e=document.createElement('div');e.className='badge';e.textContent='S'}e.id='logo';e.onclick=tap5;s.appendChild(e)}
 function cover(c,im,x,y,w,h){const iw=im.videoWidth||im.naturalWidth||im.width,ih=im.videoHeight||im.naturalHeight||im.height;if(!iw)return;const s=Math.max(w/iw,h/ih),sw=w/s,sh=h/s;c.save();c.beginPath();c.rect(x,y,w,h);c.clip();c.drawImage(im,(iw-sw)/2,(ih-sh)/2,sw,sh,x,y,w,h);c.restore()}
 function brand(c){c.save();c.font='600 28px Kanit,sans-serif';const w=c.measureText(cfg.cap).width,x0=1170-w-90;c.fillStyle='rgba(0,0,0,.55)';rr(c,x0,1700,w+80,72,36);c.fill();if(logoOK&&logoImg&&logoImg.naturalWidth){c.save();c.beginPath();c.arc(x0+42,1736,28,0,7);c.clip();c.drawImage(logoImg,x0+14,1708,56,56);c.restore()}else{c.fillStyle='#FFFBEB';c.beginPath();c.arc(x0+42,1736,28,0,7);c.fill();c.fillStyle='#DC2626';c.textAlign='center';c.fillText('S',x0+42,1747)}c.textAlign='left';c.fillStyle='#fff';c.fillText(cfg.cap,x0+78,1747);c.restore()}
-function paint(c,fi,lay,sh){c.save();c.fillStyle='#fff';c.fillRect(0,0,1200,1800);const cu=typeof fi=='string';if(!cu)F[fi][1](c);
- LAY[lay].s.forEach(([x,y,w,h,k])=>{if(sh&&sh[k]){c.save();c.filter=FIL[st.fil];cover(c,sh[k],x,y,w,h);c.restore()}else{c.fillStyle='rgba(255,255,255,.55)';c.fillRect(x,y,w,h)}c.strokeStyle='#FFFBEB';c.lineWidth=8;c.strokeRect(x,y,w,h)});
- if(cu&&customs[+fi.slice(1)])c.drawImage(customs[+fi.slice(1)].img,0,0,1200,1800);brand(c);c.restore()}
+const spec=[
+ {name:'2gether Strip (6 ช่อง / 3 ช็อต x2)',src:'frames/01-2gether-strip6.png',mode:'strip'},
+ {name:'Cute Pastel Mix (5 ช่อง)',src:'frames/02-cute-pastel-mix5.png',mode:'mix'},
+ {name:'Y2K Cool Strip (6 ช่อง / 3 ช็อต x2)',src:'frames/03-y2k-cool-strip6.png',mode:'strip'},
+ {name:'Grunge Cat Mix (5 ช่อง)',src:'frames/04-grunge-cat-mix5.png',mode:'mix'}];
+const isSp=id=>typeof id=='string'&&id[0]=='s';
+const layoutFor=(fi,lay)=>{if(isSp(fi)){const f=spec[+fi.slice(1)];if(f&&f.ok)return f.L}return LAY[lay]};
+const layout=()=>layoutFor(st.fr,st.lay);
+function processSpec(f,im){
+ const W=1200,H=1800,G=300,GH=450,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.drawImage(im,0,0,W,H);
+ const d=x.getImageData(0,0,W,H),p=d.data; /* throws if canvas is tainted */
+ for(let i=0;i<p.length;i+=4){const r=p[i],g=p[i+1],b=p[i+2];if(p[i+3]<20||(g>150&&g-r>80&&g-b>80))p[i+3]=0}
+ x.putImageData(d,0,0);
+ const mask=new Uint8Array(G*GH);for(let gy=0;gy<GH;gy++)for(let gx=0;gx<G;gx++)mask[gy*G+gx]=p[((gy*4+2)*W+gx*4+2)*4+3]==0?1:0;
+ const boxes=[],stack=[];
+ for(let s0=0;s0<mask.length;s0++){if(mask[s0]!=1)continue;let x0=G,y0=GH,x1=0,y1=0,a=0;mask[s0]=2;stack.push(s0);
+  while(stack.length){const q=stack.pop(),qx=q%G,qy=(q/G)|0;a++;if(qx<x0)x0=qx;if(qx>x1)x1=qx;if(qy<y0)y0=qy;if(qy>y1)y1=qy;
+   if(qx>0&&mask[q-1]==1){mask[q-1]=2;stack.push(q-1)}if(qx<G-1&&mask[q+1]==1){mask[q+1]=2;stack.push(q+1)}
+   if(qy>0&&mask[q-G]==1){mask[q-G]=2;stack.push(q-G)}if(qy<GH-1&&mask[q+G]==1){mask[q+G]=2;stack.push(q+G)}}
+  const px=Math.max(0,x0*4-6),py=Math.max(0,y0*4-6),pw=Math.min(W,x1*4+10)-px,ph=Math.min(H,y1*4+10)-py;
+  if(a>=400&&pw>=80&&ph>=80&&!(pw>1100&&ph>1700))boxes.push([px,py,pw,ph])}
+ if(!boxes.length)throw new Error('ไม่พบช่องใส/พื้นเขียวในกรอบ');
+ let slots,n;
+ if(f.mode=='strip'){const byY=(a,b)=>a[1]-b[1],Lc=boxes.filter(b=>b[0]+b[2]/2<W/2).sort(byY),Rc=boxes.filter(b=>b[0]+b[2]/2>=W/2).sort(byY);
+  slots=[...Lc.map((b,i)=>[...b,i]),...Rc.map((b,i)=>[...b,i])];n=Math.max(Lc.length,Rc.length)}
+ else{const o=boxes.slice().sort((a,b)=>a[1]+a[3]/2-b[1]-b[3]/2),rows=[];
+  o.forEach(b=>{const cy=b[1]+b[3]/2,r=rows[rows.length-1];if(r&&Math.abs(cy-r.cy)<Math.min(b[3],r.h)*.4)r.it.push(b);else rows.push({cy,h:b[3],it:[b]})});
+  slots=rows.flatMap(r=>r.it.sort((a,b)=>a[0]-b[0])).map((b,i)=>[...b,i]);n=slots.length}
+ f.img=cv;f.L={n,s:slots};f.ok=true;f.err='';console.info(f.name,'slots',slots)}
+function loadSpec(f){return new Promise(res=>{
+ const done=()=>{res();if($('#s2').classList.contains('on'))buildFrames()};
+ const tryLoad=cors=>{const im=new Image();if(cors)im.crossOrigin='anonymous';
+  im.onload=()=>{try{processSpec(f,im)}catch(e){f.ok=false;f.err=e.name=='SecurityError'?'เปิดผ่าน https:// เท่านั้น':e.message;console.warn(f.src,e)}done()};
+  im.onerror=()=>{if(cors)tryLoad(false);else{f.ok=false;f.err='โหลดไฟล์ '+f.src+' ไม่ได้';done()}};
+  im.src=f.src};tryLoad(true)})}
+function paint(c,fi,lay,sh){c.save();c.fillStyle='#fff';c.fillRect(0,0,1200,1800);const str=typeof fi=='string',sp=isSp(fi),cu=str&&fi[0]=='c';if(!str)F[fi][1](c);
+ layoutFor(fi,lay).s.forEach(([x,y,w,h,k])=>{if(sh&&sh[k]){c.save();c.filter=FIL[st.fil];cover(c,sh[k],x,y,w,h);c.restore()}else{c.fillStyle='rgba(180,180,180,.55)';c.fillRect(x,y,w,h)}if(!sp){c.strokeStyle='#FFFBEB';c.lineWidth=8;c.strokeRect(x,y,w,h)}});
+ if(cu&&customs[+fi.slice(1)])c.drawImage(customs[+fi.slice(1)].img,0,0,1200,1800);
+ if(sp&&spec[+fi.slice(1)].ok)c.drawImage(spec[+fi.slice(1)].img,0,0,1200,1800);brand(c);c.restore()}
 
 /* ---------- navigation & step 2 ---------- */
 function go(n){document.querySelectorAll('.step').forEach(s=>s.classList.toggle('on',s.id=='s'+n));window.scrollTo(0,0);if(n==3)startCam();else stopCam();if(n==2)buildFrames()}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
-$('#go2').onclick=()=>go(2);$('#go3').onclick=()=>go(3);
+$('#go2').onclick=()=>go(2);$('#go3').onclick=async()=>{const b=$('#go3');if(isSp(st.fr)){b.disabled=true;await spec[+st.fr.slice(1)].ready;b.disabled=false}go(3)};
 let tab=0;
-function buildFrames(){const box=$('#frames');box.innerHTML='';$('#upRow').hidden=tab!=1;const list=tab==0?F.map((f,i)=>[i,f[0]]):customs.map((f,i)=>['c'+i,f.name]);
+function buildFrames(){const box=$('#frames');box.innerHTML='';$('#upRow').hidden=tab!=1;const list=tab==0?F.map((f,i)=>[i,f[0]]):[...spec.map((f,i)=>['s'+i,f.name+(f.ok===false?' ⚠ '+f.err:'')]),...customs.map((f,i)=>['c'+i,f.name])];
  list.forEach(([id,name])=>{const d=document.createElement('div');d.className='fr'+(st.fr==id?' on':'');const cv=document.createElement('canvas');cv.width=200;cv.height=300;const c=cv.getContext('2d');c.scale(200/1200,300/1800);paint(c,id,st.lay,null);d.append(cv,name);d.onclick=()=>{st.fr=id;buildFrames()};box.appendChild(d)});
- if(tab==1&&!customs.length)box.innerHTML='<p>ยังไม่มีกรอบ – อัปโหลดไฟล์ PNG 1200x1800 (พื้นเขียว #00FF00 หรือชมพู #FF00FF จะโปร่งใส)</p>'}
+}
 document.querySelectorAll('.lay').forEach(b=>b.onclick=()=>{st.lay=b.dataset.l;document.querySelectorAll('.lay').forEach(x=>x.classList.toggle('on',x==b));buildFrames()});
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{tab=+b.dataset.t;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x==b));buildFrames()});
 $('#frameUp').onchange=e=>{[...e.target.files].forEach(f=>{const im=new Image();im.onload=()=>{let out=im;try{const t=document.createElement('canvas');t.width=im.width;t.height=im.height;const x=t.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,t.width,t.height),p=d.data;for(let i=0;i<p.length;i+=4){const r=p[i],g=p[i+1],b=p[i+2];if((r<40&&g>215&&b<40)||(r>215&&g<40&&b>215))p[i+3]=0}x.putImageData(d,0,0);out=t}catch(err){console.warn('chroma key skipped',err)}customs.push({img:out,name:f.name});buildFrames()};im.src=URL.createObjectURL(f)})};
 
 /* ---------- camera ---------- */
 const vid=$('#vid'),live=$('#live'),L=live.getContext('2d'),camBox=$('#cam');
-async function startCam(){stopCam();$('#camerr').hidden=true;const [,,w,h]=LAY[st.lay].s[0],k=Math.min(1,1000/Math.max(w,h));live.width=Math.round(w*k);live.height=Math.round(h*k);
+async function startCam(){stopCam();$('#camerr').hidden=true;const [,,w,h]=layout().s[0],k=Math.min(1,1000/Math.max(w,h));live.width=Math.round(w*k);live.height=Math.round(h*k);
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:st.face,width:{ideal:1280},height:{ideal:960}},audio:false});vid.srcObject=stream;await vid.play();const id=++loopId;(function lp(){if(id!=loopId||!stream)return;draw();requestAnimationFrame(lp)})()}catch(e){stream=null;$('#camerr').hidden=false}}
 function stopCam(){loopId++;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null}
 const P=[];
@@ -257,13 +293,13 @@ $('#mirror').onchange=e=>st.mirror=e.target.value=='1';
 document.querySelectorAll('.filsel').forEach(s=>{s.innerHTML=FN.map((n,i)=>`<option value="${i}">${n}</option>`).join('');s.onchange=e=>{st.fil=+e.target.value;document.querySelectorAll('.filsel').forEach(x=>x.value=st.fil);if($('#s4').classList.contains('on'))compose()}});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 $('#cancel').onclick=()=>cancel=true;
-async function shoot(){if(!stream)return;const n=LAY[st.lay].n;shots=[];cancel=false;camBox.classList.add('fullscreen-active');document.body.classList.add('noscroll');$('#film').innerHTML='';
+async function shoot(){if(!stream)return;const n=layout().n;shots=[];cancel=false;camBox.classList.add('fullscreen-active');document.body.classList.add('noscroll');$('#film').innerHTML='';
  for(let i=0;i<n&&!cancel;i++){$('#pill').textContent=`ช็อตที่ ${i+1} / ${n}`;for(let s=st.timer;s>0&&!cancel;s--){const c=$('#cnt');c.textContent=s;c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');await sleep(1000)}
   if(cancel)break;$('#cnt').textContent='';const f=$('#flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');
   const s=document.createElement('canvas');s.width=live.width;s.height=live.height;s.getContext('2d').drawImage(live,0,0);shots.push(s);const t=new Image();t.src=s.toDataURL('image/jpeg',.5);$('#film').appendChild(t);await sleep(500)}
  camBox.classList.remove('fullscreen-active');document.body.classList.remove('noscroll');$('#cnt').textContent='';if(!cancel)finish()}
 $('#start').onclick=shoot;
-$('#pick').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;const n=LAY[st.lay].n;shots=[];for(let i=0;i<n;i++){const f=fs[i%fs.length];shots.push(await new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.src=URL.createObjectURL(f)}))}e.target.value='';finish()};
+$('#pick').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;const n=layout().n;shots=[];for(let i=0;i<n;i++){const f=fs[i%fs.length];shots.push(await new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.src=URL.createObjectURL(f)}))}e.target.value='';finish()};
 
 /* ---------- step 4 ---------- */
 const STK=['🎄','🎅','⛄','🎁','❄️','⭐','💖','🔔','🦌','✨'];
@@ -313,6 +349,7 @@ const sn=$('#snow'),sx=sn.getContext('2d');let fl=[];
 function rs(){sn.width=innerWidth;sn.height=innerHeight;fl=Array.from({length:innerWidth<768?35:70},()=>({x:Math.random()*sn.width,y:Math.random()*sn.height,r:2+Math.random()*4,v:.6+Math.random()*1.4,d:Math.random()*6}))}
 addEventListener('resize',rs);rs();
 (function tick(){sx.clearRect(0,0,sn.width,sn.height);const th=document.body.dataset.theme;if(th=='xmas'||th=='pink'){fl.forEach(f=>{f.y+=f.v;f.d+=.02;f.x+=Math.sin(f.d)*.7;if(f.y>sn.height+10){f.y=-10;f.x=Math.random()*sn.width}if(th=='pink'){sx.font=f.r*4+'px serif';sx.fillText('🌸',f.x,f.y)}else{sx.fillStyle='rgba(255,255,255,.85)';sx.beginPath();sx.arc(f.x,f.y,f.r,0,7);sx.fill()}})}requestAnimationFrame(tick)})();
+spec.forEach(f=>f.ready=loadSpec(f));
 loadLogo();renderLogo();buildFrames();
 </script>
 </body>
