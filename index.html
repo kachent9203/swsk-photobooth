@@ -59,6 +59,9 @@ button,select{font:inherit;color:inherit}
 #cnt{position:absolute;inset:0;display:grid;place-items:center;font-size:30vmin;color:#fff;font-weight:600;text-shadow:0 0 30px rgba(0,0,0,.6);pointer-events:none}
 #cnt.pop{animation:pop .9s ease-out}
 @keyframes pop{from{transform:scale(1.6);opacity:.2}to{transform:scale(1);opacity:1}}
+#shutter{position:absolute;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--acc);color:#fff;border:4px solid #fff;border-radius:999px;padding:14px 28px;font-size:20px;font-weight:600;cursor:pointer;z-index:2}
+.fullscreen-active #shutter{display:none}
+.fullscreen-active #shutter.show{display:block}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 #flash.go{animation:fl .35s}
 @keyframes fl{from{opacity:1}to{opacity:0}}
@@ -143,12 +146,12 @@ button,select{font:inherit;color:inherit}
     <div class="cam" id="cam">
      <video id="vid" playsinline autoplay muted></video>
      <canvas id="live"></canvas>
-     <div class="ov" id="pill"></div><button class="ov" id="cancel">✕ ยกเลิก</button><div class="ov" id="cnt"></div><div class="ov" id="flash"></div><div class="ov" id="film"></div>
+     <div class="ov" id="pill"></div><button class="ov" id="cancel">✕ ยกเลิก</button><div class="ov" id="cnt"></div><div class="ov" id="flash"></div><button class="ov" id="shutter">📸 ถ่ายช็อตต่อไป</button><div class="ov" id="film"></div>
     </div>
     <p id="camerr" hidden>เปิดกล้องไม่ได้ – ตรวจสอบสิทธิ์กล้องและใช้ลิงก์ https:// หรือเลือกรูปจากเครื่อง</p>
     <div class="row"><button class="btn" id="start">เริ่มถ่ายรูป (START)</button><label class="btn alt">เลือกรูปจากเครื่อง<input type="file" id="pick" accept="image/*" multiple hidden></label></div>
     <div class="set">
-     <label>ตัวนับเวลา<select id="timer"><option>3</option><option>5</option><option>10</option></select></label>
+     <label>ตัวนับเวลา<select id="timer"><option value="0">0s (ไม่จับเวลา / Instant)</option><option value="3" selected>3s</option><option value="5">5s</option><option value="10">10s</option></select></label>
      <label>กล้อง<select id="face"><option value="user">หน้า</option><option value="environment">หลัง</option></select></label>
      <label>Live FX<select id="fx"><option value="none">ปกติ (None)</option><option value="hearts">💖 หัวใจลอย</option><option value="snow">❄️ หิมะตกในกล้อง</option><option value="sparkle">✨ ดาววิ้ง</option><option value="bulge">👀 ตาโตตลก</option><option value="twin">🪞 กระจกแฝด</option></select></label>
      <label>สีฟิลเตอร์<select class="filsel" id="fil"></select></label>
@@ -161,7 +164,7 @@ button,select{font:inherit;color:inherit}
     <p>แตะที่รูปเพื่อวางสติกเกอร์</p>
     <div class="ctl" id="stk"></div>
     <div class="ctl"><select class="filsel" id="fil2"></select><button class="btn alt" id="undo">↶ ลบสติกเกอร์</button></div>
-    <button class="btn" id="drive">บันทึกลงอัลบั้มโรงเรียน & รับ QR Code (Google Drive)</button>
+    <button class="btn" id="drive">💾 บันทึกลงอัลบั้ม</button>
     <button class="btn alt" id="dl">ดาวน์โหลดรูป (PNG)</button>
     <button class="btn alt" data-go="1">เสร็จสิ้น / เริ่มใหม่</button>
    </section>
@@ -177,9 +180,10 @@ button,select{font:inherit;color:inherit}
  <button class="btn" id="aSave">บันทึก</button><button class="btn alt" id="aClose">ปิด</button>
 </div></div>
 <div class="modal" id="load"><div><div class="spin"></div><p id="loadTx" style="word-break:break-word">กำลังบันทึกลงอัลบั้มโรงเรียน...</p><button class="btn alt" id="loadClose" hidden>ปิด</button></div></div>
-<div class="modal" id="qr"><div>
- <h2>สแกนเพื่อรับรูป 🎄</h2><img id="qrImg" width="240" height="240" alt="QR" style="margin:0 auto">
- <button class="btn" id="copy">คัดลอกลิงก์ (Copy Link)</button><button class="btn alt" id="qClose">ปิด</button>
+<div class="modal" id="done"><div>
+ <div style="font-size:56px">✅</div><h2 style="margin:0">บันทึกเรียบร้อยแล้ว!</h2>
+ <p style="margin:0">บันทึกแล้ว — สแกน QR หน้าตู้เพื่อรับรูปได้เลย</p>
+ <button class="btn" id="again" style="font-size:20px;padding:16px 22px">📸 ถ่ายใหม่ / เริ่มต้นใหม่</button>
 </div></div>
 
 <script>
@@ -293,11 +297,12 @@ $('#mirror').onchange=e=>st.mirror=e.target.value=='1';
 document.querySelectorAll('.filsel').forEach(s=>{s.innerHTML=FN.map((n,i)=>`<option value="${i}">${n}</option>`).join('');s.onchange=e=>{st.fil=+e.target.value;document.querySelectorAll('.filsel').forEach(x=>x.value=st.fil);if($('#s4').classList.contains('on'))compose()}});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 $('#cancel').onclick=()=>cancel=true;
+const waitTap=()=>new Promise(r=>{const b=$('#shutter'),c=$('#cancel');b.classList.add('show');const h=()=>{b.classList.remove('show');b.removeEventListener('click',h);c.removeEventListener('click',h);r()};b.addEventListener('click',h);c.addEventListener('click',h)});
 async function shoot(){if(!stream)return;const n=layout().n;shots=[];cancel=false;camBox.classList.add('fullscreen-active');document.body.classList.add('noscroll');$('#film').innerHTML='';
- for(let i=0;i<n&&!cancel;i++){$('#pill').textContent=`ช็อตที่ ${i+1} / ${n}`;for(let s=st.timer;s>0&&!cancel;s--){const c=$('#cnt');c.textContent=s;c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');await sleep(1000)}
+ for(let i=0;i<n&&!cancel;i++){$('#pill').textContent=`ช็อตที่ ${i+1} / ${n}`;if(st.timer==0){if(i>0)await waitTap();else await sleep(60)}for(let s=st.timer;s>0&&!cancel;s--){const c=$('#cnt');c.textContent=s;c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');await sleep(1000)}
   if(cancel)break;$('#cnt').textContent='';const f=$('#flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');
   const s=document.createElement('canvas');s.width=live.width;s.height=live.height;s.getContext('2d').drawImage(live,0,0);shots.push(s);const t=new Image();t.src=s.toDataURL('image/jpeg',.5);$('#film').appendChild(t);await sleep(500)}
- camBox.classList.remove('fullscreen-active');document.body.classList.remove('noscroll');$('#cnt').textContent='';if(!cancel)finish()}
+ $('#shutter').classList.remove('show');camBox.classList.remove('fullscreen-active');document.body.classList.remove('noscroll');$('#cnt').textContent='';if(!cancel)finish()}
 $('#start').onclick=shoot;
 $('#pick').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;const n=layout().n;shots=[];for(let i=0;i<n;i++){const f=fs[i%fs.length];shots.push(await new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.src=URL.createObjectURL(f)}))}e.target.value='';finish()};
 
@@ -329,12 +334,11 @@ $('#drive').onclick=async()=>{const m=$('#load'),tx=$('#loadTx'),sp=$('#load .sp
   let result;try{result=JSON.parse(text)}catch(pe){throw new Error('ผลตอบกลับไม่ใช่ JSON: '+text.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,300))}
   if(result.error)throw new Error(result.error);
   if(!result.url)throw new Error('ไม่พบ url ในผลตอบกลับ: '+text.slice(0,300));
-  link=result.url;$('#qrImg').src='https://api.qrserver.com/v1/create-qr-code/?size=240x240&data='+encodeURIComponent(link);m.classList.remove('on');$('#qr').classList.add('on')}
+  m.classList.remove('on');$('#done').classList.add('on')}
  catch(err){console.error('Drive upload failed at',stage,err,text);
   tx.textContent='บันทึกไม่สำเร็จ ('+stage+'): '+(err&&err.message?err.message:String(err));sp.hidden=true;cl.hidden=false}};
 $('#loadClose').onclick=()=>$('#load').classList.remove('on');
-$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('#copy').textContent='คัดลอกแล้ว ✓'}catch(e){prompt('คัดลอกลิงก์',link)}};
-$('#qClose').onclick=()=>$('#qr').classList.remove('on');
+$('#again').onclick=()=>{$('#done').classList.remove('on');shots=[];st.stamps=[];go(1)};
 
 /* ---------- admin ---------- */
 let taps=0,tt;function tap5(){if(++taps>=5){taps=0;openAdm()}clearTimeout(tt);tt=setTimeout(()=>taps=0,2000)}
