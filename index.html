@@ -188,8 +188,10 @@ button,select{font:inherit;color:inherit}
 
 <script>
 const $=s=>document.querySelector(s),LS=localStorage;
-const DEFAULT_GAS_URL='https://script.google.com/macros/s/AKfycbz_u49x8RI5k4z24Imc5cFn9g4rOC-pHNB85tnLARq-62EwgcOpvsFqCkYy9tEXDqsuPQ/exec';
-const cfg={logo:LS.schoolLogoDataUrl||'assets/school-logo.png',cap:LS.schoolCaption||'โรงเรียนสารสาสน์วิเทศสมุทรสาคร • 2026',gas:(LS.gasWebAppUrl&&!LS.gasWebAppUrl.includes('YOUR_SCHOOL_SCRIPT_ID'))?LS.gasWebAppUrl:DEFAULT_GAS_URL};
+const DEFAULT_GAS_URL='https://script.google.com/macros/s/AKfycbxVRmtTBppzGyuMtj5s3WNliRJwli7m8VEHXe-AUWtisUVwLP1HZfaVWbBhpQfkX48V/exec';
+const OLD_GAS_URLS=['https://script.google.com/macros/s/AKfycbz_u49x8RI5k4z24Imc5cFn9g4rOC-pHNB85tnLARq-62EwgcOpvsFqCkYy9tEXDqsuPQ/exec'];
+const getGas=()=>{const v=(localStorage.getItem('gasWebAppUrl')||'').trim();return(!v||v.includes('YOUR_SCHOOL_SCRIPT_ID')||OLD_GAS_URLS.includes(v))?DEFAULT_GAS_URL:v};
+const cfg={logo:LS.schoolLogoDataUrl||'assets/school-logo.png',cap:LS.schoolCaption||'โรงเรียนสารสาสน์วิเทศสมุทรสาคร • 2026',gas:getGas()};
 const st={lay:'single',fr:0,fil:0,fx:'none',timer:3,face:'user',mirror:true,stamps:[],stamp:'🎄'};
 const LAY={single:{n:1,s:[[90,90,1020,1400,0]]},
  strip:{n:3,s:[0,1,2].flatMap(i=>[[70,80+i*470,500,440,i],[630,80+i*470,500,440,i]])},
@@ -325,7 +327,7 @@ $('#drive').onclick=async()=>{const m=$('#load'),tx=$('#loadTx'),sp=$('#load .sp
  tx.textContent='กำลังบันทึกลงอัลบั้มโรงเรียน...';sp.hidden=false;cl.hidden=true;m.classList.add('on');
  let stage='เตรียมรูป',text='';
  try{
-  const gasWebAppUrl=(localStorage.getItem('gasWebAppUrl')||'').trim()||DEFAULT_GAS_URL;
+  const gasWebAppUrl=getGas();
   const dataUrl=exportPNG(),filename='SWSK_PHOTO_'+ts()+'.png';const base64=dataUrl.split(',')[1];
   stage='ส่งไปยัง Apps Script';
   const res=await fetch(gasWebAppUrl,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({filename,mimeType:'image/png',base64})});
